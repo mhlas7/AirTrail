@@ -114,6 +114,17 @@ async function readErrorMessage(resp: Response): Promise<string | null> {
   return typeof body?.message === 'string' ? body.message.trim() || null : null;
 }
 
+/*
+ * How many days from today the plan allows, when that is why a date is refused:
+ * "Specified date-time '…' must not be earlier than 180 day(s) ago." The same
+ * limit applies ahead ("must not be later than 180 day(s) ahead").
+ */
+function readDayLimit(message: string): string | null {
+  return (
+    /must not be (?:earlier|later) than (\d+) day/i.exec(message)?.[1] ?? null
+  );
+}
+
 async function throwForErrorResponse(resp: Response): Promise<never> {
   if (resp.status === 401 || resp.status === 403)
     throw new FlightLookupError(
@@ -127,7 +138,12 @@ async function throwForErrorResponse(resp: Response): Promise<never> {
     );
 
   const message = await readErrorMessage(resp);
-  // For a date outside the plan, the message says what the limit is.
+  const days = resp.status === 400 && message ? readDayLimit(message) : null;
+  if (days)
+    throw new FlightLookupError(
+      'invalid_date',
+      `Date must be within ${days} days of today`,
+    );
   if (resp.status === 400 && message)
     throw new FlightLookupError('provider_error', `AeroDataBox: ${message}`);
 

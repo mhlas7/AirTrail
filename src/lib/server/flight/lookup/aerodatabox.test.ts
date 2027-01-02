@@ -276,15 +276,34 @@ describe('refused requests', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('passes on why AeroDataBox refuses a date', async () => {
-    // A live response.
-    const message =
-      "Specified date-time '27.11.2025 00:00' must not be earlier than 180 day(s) ago. Please consider upgrading your plan.";
+  it.each([
+    [
+      180,
+      "Specified date-time '27.11.2025 00:00' must not be earlier than 180 day(s) ago. Please consider upgrading your plan.",
+    ],
+    [
+      180,
+      "Specified date-time '15.05.2028 00:00' must not be later than 180 day(s) ahead. Please consider upgrading your plan.",
+    ],
+    [
+      365,
+      "Specified date-time '27.11.2025 00:00' must not be earlier than 365 day(s) ago. There are no flights or flight-derived data available on this date.",
+    ],
+  ])('names the limit of %i days from "%s"', async (days, message) => {
     mockFetch(JSON.stringify({ message }), 400);
 
     await expect(getFlightRoute('SK728')).rejects.toMatchObject({
+      kind: 'invalid_date',
+      message: `Date must be within ${days} days of today`,
+    });
+  });
+
+  it('passes on any other reason AeroDataBox gives', async () => {
+    mockFetch('{"message":"This date is not in your plan."}', 400);
+
+    await expect(getFlightRoute('SK728')).rejects.toMatchObject({
       kind: 'provider_error',
-      message: `AeroDataBox: ${message}`,
+      message: 'AeroDataBox: This date is not in your plan.',
     });
   });
 
