@@ -231,13 +231,14 @@ describe('lookupFlightDetails', () => {
   it('answers 422 for a date the lookup cannot search', async () => {
     mocks.match.mockRejectedValue(
       new FlightLookupError(
-        'invalid_date',
-        'Date must be within 365 days of today',
+        'provider_error',
+        'AeroDataBox: Specified date-time must not be earlier than 180 day(s) ago.',
       ),
     );
     await expect(lookupFlightDetails(principal, 7)).rejects.toMatchObject({
       code: 'validation_failed',
-      message: 'Date must be within 365 days of today',
+      message:
+        'AeroDataBox: Specified date-time must not be earlier than 180 day(s) ago.',
     });
   });
 
